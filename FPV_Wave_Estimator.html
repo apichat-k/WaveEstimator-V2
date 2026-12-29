@@ -1070,6 +1070,8 @@ const RES = {
   },
   SNR: {
     th: 'อ่างเก็บน้ำเขื่อนศรีนครินทร์', short: 'ศรีนครินทร์', code: 'SNR-PV1', zone: 47, prj: 'SNR', gust: 140, gustSrc: '00_Wave Estimation SNR.xlsx',
+    // opening point: highest Hs on the PV Array perimeter (block 2, north edge; default settings). F1–F3 stay as Excel references: F1 is outside the V2 boundary
+    start: { lat: 14.487675, lon: 99.071439 },
     presets: [
       { name: 'F1', lat: 14.49013, lon: 99.05885, excel: { F: 18.942, dir: 351, Hs: 1.902, Hd: 3.177, T: 4.44, t: 2.522, secA: 333, secB: 6 } },
       { name: 'F2', lat: 14.47853, lon: 99.07132, excel: { F: 7.782, dir: 24, Hs: 1.282, Hd: 2.142, T: null, t: 1.370, secA: 15, secB: 48 } },
@@ -2390,6 +2392,7 @@ function renderPresets() {
 }
 function defaultPoint() {
   const r = RES[st.res];
+  if (r.start) { st.presetIdx = -1; return [r.start.lat, r.start.lon]; }
   if (r.presets.length) { st.presetIdx = 0; const p = r.presets[0]; return [p.lat, p.lon]; }
   st.presetIdx = -1;
   const tries = [], b = prjBBox();
