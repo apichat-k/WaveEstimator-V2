@@ -576,7 +576,7 @@ $('copyTsv').onclick = () => {
   copyText(lines.join('\n'), $('copied'), $('tsvFallback'), 'คัดลอกแล้ว ' + st.rad.length + ' แถว');
 };
 
-// ---------- project layers (Boundary_*.kmz / PV_Array_*.kmz from the engineering team) ----------
+// ---------- project layers (Boundary / PV Array KMZ files from the engineering team; names in bndFile / pvFile) ----------
 const toUTMpts = pts => pts.map(([lo, la]) => llToUTM(lo, la, ZONE));
 function centroid(r) { let x = 0, y = 0; for (const p of r) { x += p[0]; y += p[1]; } return [x / r.length, y / r.length]; }
 function featBounds(feats) {
@@ -604,7 +604,7 @@ function orderBlocks(key, blocks) {
   }
   return blocks.slice().sort((a, b) => (Math.abs(a.c[1] - b.c[1]) > 0.0006 ? b.c[1] - a.c[1] : a.c[0] - b.c[0]));
 }
-// ---------- PV Array configurations (e.g. SNR-PV1: 1-in a row / 2-in a row) ----------
+// ---------- PV Array configurations (optional: a project with a `cfgs` list in projects.json gets a layout selector) ----------
 const pvCfgs = key => (key && PROJECTS[key] && PROJECTS[key].cfgs) || null;
 function pvCfg(key) {
   const c = pvCfgs(key); if (!c) return null;
@@ -613,6 +613,15 @@ function pvCfg(key) {
 }
 const cfgName = () => { const c = pvCfg(RES[st.res].prj); return c ? c.name : ''; };
 const withCfg = (code, sep = ' · ') => code + (cfgName() ? sep + cfgName() : '');
+// Source files of a layout for the report: one KMZ may hold both the boundary and the PV blocks
+function prjSource(key) {
+  const P = PROJECTS[key], cfg = pvCfg(key), nPV = st.prjLayers[1].feats.length + ' แพ';
+  const bndFile = P.bndFile || 'Boundary_' + P.name + '.kmz', pvFile = cfg ? cfg.file : P.pvFile || 'PV_Array_' + P.name + '.kmz';
+  const nBnd = P.bnd.length > 1 ? P.bnd.length + ' พื้นที่' : '';
+  return (bndFile === pvFile ? bndFile + ' (Project Boundary' + (nBnd ? ' ' + nBnd : '') + ' และ PV Array ' + nPV + ')'
+    : bndFile + (nBnd ? ' (' + nBnd + ')' : '') + ' และ ' + pvFile + ' (' + (cfg ? 'PV Array Configuration ' + cfg.name + ', ' : '') + nPV + ')')
+    + (P.bndOpen ? ' · เส้น Boundary ในไฟล์ไม่ปิดรูปฝั่งตลิ่ง ไม่ตรวจเส้นปิด' : '');
+}
 function renderCfg() {
   const key = RES[st.res].prj, c = pvCfgs(key), row = $('cfgRow');
   row.hidden = !c; if (!c) return;
@@ -1584,7 +1593,7 @@ async function buildReport() {
       + wbSec
       + (runs.length ? '<h3>ช่วงที่เกินค่าที่รับได้ (เรียงจาก H<sub>s</sub> สูงสุด)</h3>' + T(runs, ['#', 'ตำแหน่ง', 'กม. (จากจุดแรกของรูป)', 'ยาว (m)', 'H<sub>s</sub> สูงสุด (m)', '% ของค่าที่รับได้', 'ลมจาก', 'F<sub>eff</sub> (km)', 'η WB']) + (R.runs.length > 200 ? '<p>แสดง 200 จาก ' + R.runs.length + ' ช่วง</p>' : '') : '<p>ไม่มีช่วงที่เกินค่าที่รับได้</p>');
   } else chk = '<p class="warn">ยังไม่ได้ตรวจตามแนวขอบ กด Compute ในกล่อง "ความสามารถรับคลื่นของ PV Array และ Project Boundary" แล้วสร้างรายงานใหม่เพื่อใส่ผลส่วนนี้</p>';
-  const vrow = (() => { const d = (V.area / V.ref - 1) * 100; return T([['เส้นขอบอ่าง', 'Hydro_aw.kmz · ' + V.note], ['พื้นที่ผิวน้ำจากไฟล์', V.area.toFixed(1) + ' km² เทียบค่าอ้างอิง ' + V.ref + ' km² (' + V.src + ') ต่าง ' + (d >= 0 ? '+' : '') + d.toFixed(1) + '%' + (Math.abs(d) > 10 ? ' — ควรยืนยันเส้นขอบที่ระดับน้ำออกแบบ' : '')], ['ตำแหน่งเขื่อน', 'ห่างจากขอบน้ำในไฟล์ ' + V.dam + ' m'], ['เทียบไฟล์ Excel', V.excel], ['ผังโครงการ', r.prj ? 'Boundary_' + PROJECTS[r.prj].name + '.kmz' + (PROJECTS[r.prj].bnd.length > 1 ? ' (' + PROJECTS[r.prj].bnd.length + ' พื้นที่)' : '') + ' และ ' + (pvCfg(r.prj) ? pvCfg(r.prj).file + ' (PV Array Configuration ' + pvCfg(r.prj).name + ', ' : (PROJECTS[r.prj].pvFile || 'PV_Array_' + PROJECTS[r.prj].name + '.kmz') + ' (') + st.prjLayers[1].feats.length + ' แพ)' + (PROJECTS[r.prj].bndOpen ? ' · เส้น Boundary ในไฟล์ไม่ปิดรูปฝั่งตลิ่ง ไม่ตรวจเส้นปิด' : '') : 'ยังไม่มี']]); })();
+  const vrow = (() => { const d = (V.area / V.ref - 1) * 100; return T([['เส้นขอบอ่าง', 'Hydro_aw.kmz · ' + V.note], ['พื้นที่ผิวน้ำจากไฟล์', V.area.toFixed(1) + ' km² เทียบค่าอ้างอิง ' + V.ref + ' km² (' + V.src + ') ต่าง ' + (d >= 0 ? '+' : '') + d.toFixed(1) + '%' + (Math.abs(d) > 10 ? ' — ควรยืนยันเส้นขอบที่ระดับน้ำออกแบบ' : '')], ['ตำแหน่งเขื่อน', 'ห่างจากขอบน้ำในไฟล์ ' + V.dam + ' m'], ['เทียบไฟล์ Excel', V.excel], ['ผังโครงการ', r.prj ? prjSource(r.prj) : 'ยังไม่มี']]); })();
   const css = '@page{size:A4;margin:16mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#141413;font-family:Inter,"Noto Sans Thai",system-ui,sans-serif;font-size:10.5pt;line-height:1.55}main{max-width:780px;margin:0 auto;padding:28px 28px 48px;outline:none}h1{font-family:"Inter Tight","Noto Sans Thai",sans-serif;font-size:20pt;font-weight:600;letter-spacing:-.4px;line-height:1.2;margin:0 0 4px}h2{font-family:"Inter Tight","Noto Sans Thai",sans-serif;font-size:13pt;font-weight:600;margin:26px 0 8px;padding-top:10px;border-top:1px solid #ddd}h3{font-size:11pt;font-weight:600;margin:16px 0 6px}.meta{color:#6b6b6b;font:9pt "JetBrains Mono",monospace;letter-spacing:.3px}table{border-collapse:collapse;width:100%;font-size:9.5pt;border-color:#cfcfcf}th,td{border:1px solid #cfcfcf;padding:5px 7px;text-align:left;vertical-align:top}thead th{background:#f3f3f1;font-weight:600}tbody th{background:#fafaf8;font-weight:500;width:34%}.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 12px}.kpi{border:1px solid #ddd;border-radius:8px;padding:8px 10px}.kpi span{display:block;font-size:8.5pt;color:#6b6b6b}.kpi b{font-family:"Inter Tight",sans-serif;font-size:17pt;font-weight:600}.kpi small{font-size:9pt;color:#6b6b6b;font-weight:400}figure{margin:10px 0;break-inside:avoid}figure img{width:100%;border-radius:6px;border:1px solid #ddd}figcaption{font-size:9pt;color:#6b6b6b;margin-top:4px}.rose{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:center}.rose img{border:0}.good{color:#15803d}.bad{color:#b91c1c}.warn{color:#92400e}ol{padding-left:20px}li{margin-bottom:4px}.note{border:1px dashed #bbb;border-radius:6px;padding:10px;color:#6b6b6b;min-height:48px}@media print{h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}';
   const legend = '<p>' + roseLegendHTML(D, ROSE_PRINT).replace(/<span><i style="([^"]*)"><\/i><em>/g, '<span style="display:inline-flex;align-items:center;gap:6px;margin-right:12px"><i style="display:inline-block;width:10px;height:10px;$1"></i><em style="font-style:normal">') + '</p>';
   const body = '<main id="rep" contenteditable="true" spellcheck="false">'
@@ -1925,13 +1934,14 @@ function wbFetch(x, y, deg, L, W) {
 const wbRad = (x, y, rad, W) => W ? rad.map(r => ({ deg: r.deg, L: wbFetch(x, y, r.deg, r.L, W) })) : rad;
 
 // ---- persistence (per reservoir, stored as lon/lat so lines survive zone changes)
+const WBL_KEY = 'fwe2-wbl';   // not V1's 'fwe-wbl': both apps share one browser origin, and lines drawn on V1's SNR-PV1 layout must not enter this calculation
 function wblSave() {
-  const all = lsGet('fwe-wbl') || {};
+  const all = lsGet(WBL_KEY) || {};
   all[st.res] = WBL.lines.map(l => ({ name: l.name, eta: l.eta, w: l.w, col: l.col, ll: l.pts.map(p => st.proj.inv(p[0], p[1]).map(v => +v.toFixed(7))) }));
-  lsSet('fwe-wbl', all); lsSet('fwe-wbl-opt', { apply: WBL.apply, def: WBL.def });
+  lsSet(WBL_KEY, all); lsSet('fwe-wbl-opt', { apply: WBL.apply, def: WBL.def });
 }
 function wblLoad() {
-  const all = lsGet('fwe-wbl') || {};
+  const all = lsGet(WBL_KEY) || {};
   WBL.lines = (all[st.res] || []).filter(l => l && Array.isArray(l.ll) && l.ll.length >= 2).map(l => ({ name: String(l.name || 'WB'), eta: +l.eta || 0, w: +l.w || 5, col: l.col || WBL_COLS[0], pts: l.ll.map(([lo, la]) => st.proj.fwd(lo, la)) }));
   WBL.sel = -1; if (WBL.draw) wblCancel();
   wblBuild(); renderWBL();
